@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -44,9 +48,27 @@ jobs:
           PY
           grep -c android-bridge "$W/index.html"
 
+      - name: Create the signing key (first signed build only)
+        if: env.SESFOLIO_KEY_PASSWORD != '' && hashFiles('android/release.jks.enc') == ''
+        run: |
+          # The key is made here and stored only in locked form, using your secret password.
+          keytool -genkeypair -keystore android/app/release.jks -storetype PKCS12 -alias sesfolio \
+            -keyalg RSA -keysize 2048 -validity 12000 \
+            -storepass:env SESFOLIO_KEY_PASSWORD -keypass:env SESFOLIO_KEY_PASSWORD \
+            -dname "CN=SESfolio, O=SESfolio, C=PH"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in android/app/release.jks \
+            -out android/release.jks.enc -pass env:SESFOLIO_KEY_PASSWORD
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/release.jks.enc
+          git commit -m "Add locked Android signing key [skip ci]"
+          git push
+
       - name: Unlock the signing key
-        if: env.SESFOLIO_KEY_PASSWORD != ''
-        run: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in android/release.jks.enc -out android/app/release.jks -pass env:SESFOLIO_KEY_PASSWORD
+        if: env.SESFOLIO_KEY_PASSWORD != '' && hashFiles('android/release.jks.enc') != ''
+        run: |
+          [ -f android/app/release.jks ] || openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+            -in android/release.jks.enc -out android/app/release.jks -pass env:SESFOLIO_KEY_PASSWORD
 
       - name: Build the APK
         working-directory: android
