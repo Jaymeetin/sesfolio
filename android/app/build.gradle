@@ -1,0 +1,51 @@
+plugins {
+    id "com.android.application"
+}
+
+def runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1") as int
+def keystoreFile = file("release.jks")
+def sesKeyPass = System.getenv("SESFOLIO_KEY_PASSWORD")
+
+android {
+    namespace "io.github.jaymeetin.sesfolio"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "io.github.jaymeetin.sesfolio"
+        minSdk 24
+        targetSdk 34
+        versionCode runNumber
+        versionName "1.0.${runNumber}"
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreFile.exists() && sesKeyPass) {
+                storeFile keystoreFile
+                storePassword sesKeyPass
+                keyAlias "sesfolio"
+                keyPassword sesKeyPass
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig (keystoreFile.exists() && sesKeyPass) ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.11.0"
+}

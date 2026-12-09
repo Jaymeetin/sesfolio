@@ -1,0 +1,77 @@
+name: Android app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      SESFOLIO_KEY_PASSWORD: ${{ secrets.SESFOLIO_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Pack the web app into the APK
+        run: |
+          W=android/app/src/main/assets/www
+          rm -rf "$W" && mkdir -p "$W"
+          cp index.html *.js *.css *.svg *.png manifest.webmanifest "$W"/
+          cp -r licenses "$W"/
+          cp android/android-bridge.js "$W"/
+          python3 - "$W/index.html" <<'PY'
+          import re, sys
+          p = sys.argv[1]
+          s = open(p, encoding="utf-8").read()
+          # The app runs from files inside the APK, so it needs no service worker or web manifest.
+          s = re.sub(r'<link rel="manifest"[^>]*>', '', s)
+          first = s.index('<script')
+          s = s[:first] + '<script src="android-bridge.js"></script>' + s[first:]
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+          grep -c android-bridge "$W/index.html"
+
+      - name: Unlock the signing key
+        if: env.SESFOLIO_KEY_PASSWORD != ''
+        run: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in android/release.jks.enc -out android/app/release.jks -pass env:SESFOLIO_KEY_PASSWORD
+
+      - name: Build the APK
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+
+      - name: Name the APK
+        id: apk
+        run: |
+          kind=$([ -n "$SESFOLIO_KEY_PASSWORD" ] && echo "" || echo "-TEST")
+          name="SESfolio-1.0.${{ github.run_number }}${kind}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          ls -la "$name"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: ${{ steps.apk.outputs.name }}
+
+      - name: Publish on the Releases page
+        if: env.SESFOLIO_KEY_PASSWORD != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.0.${{ github.run_number }}" "${{ steps.apk.outputs.name }}" \
+            --title "SESfolio 1.0.${{ github.run_number }} for Android" \
+            --notes "Download **${{ steps.apk.outputs.name }}** below and open it on your Android phone to install or update SESfolio. Your records stay on your phone and are not affected by clearing Chrome." \
+            --latest
