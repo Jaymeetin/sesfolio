@@ -16,6 +16,18 @@ To put it on your phone like a regular app:
 
 There is also a single-file copy, `SESfolio-Offline.html`, that you can save and open without installing anything. The camera scanner needs the online link or the installed app.
 
+## Android app (safest for your records)
+
+Download the latest **SESfolio-1.0.x.apk** from the [Releases page](https://github.com/Jaymeetin/sesfolio/releases/latest) and open it on your phone. If Android asks, allow installing apps from your browser or file manager.
+
+- Works fully offline, with no internet at all.
+- Records are kept inside the SESfolio app, so **clearing Chrome's history or data does not delete them**.
+- Saved PDFs, Excel forms and CSV files go to **Downloads/SESfolio**.
+- To update, install the newer APK over the old one. Your records stay.
+- Uninstalling the app or using *Clear storage* in its settings deletes the records.
+
+Builds marked **TEST** use a temporary key: don't install them on a phone with real records.
+
 ## Your records stay on your device
 
 Learners, scores, attendance and grades are saved only in the browser on the device you use. Nothing is uploaded. This means:
